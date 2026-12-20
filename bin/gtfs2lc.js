@@ -6,6 +6,7 @@ const { readFile, readdir, rm } = require("node:fs/promises");
 const { once } = require("node:events");
 const path = require("node:path");
 const gtfs2lc = require("../lib/gtfs2lc.js");
+const { readCsv } = require("../lib/arrow/io");
 const packageJson = require("../package.json");
 
 const program = new Command();
@@ -70,6 +71,10 @@ program
   .addOption(new Option("--baseUris <path>").hideHelp())
   .option("-o, --output <path>", "directory in which to store the result")
   .option(
+    "--agency-timezone",
+    "use the single time zone declared in agency.txt for this CLI process",
+  )
+  .option(
     "-c, --compressed",
     "keep the resulting connection file gzip-compressed",
   )
@@ -108,8 +113,27 @@ function parseNonnegativeInteger(value) {
   return Number(value);
 }
 
+async function agencyTimezone(sourcePath) {
+  const zones = new Set();
+  for await (const row of readCsv(sourcePath, "agency.txt")) {
+    zones.add(row.agency_timezone);
+  }
+  const [zone] = zones;
+  if (zones.size !== 1 || !zone || /^[+-]/.test(zone)) {
+    throw new Error("Expected a single agency_timezone in agency.txt");
+  }
+  try {
+    return new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions()
+      .timeZone;
+  } catch {
+    throw new Error("Invalid agency_timezone in agency.txt");
+  }
+}
+
 async function run(sourceArgument, options) {
   const sourcePath = path.resolve(sourceArgument);
+  // Set TZ only in this CLI process, before the cleaner or workers run.
+  if (options.agencyTimezone) process.env.TZ = await agencyTimezone(sourcePath);
   const outputPath = path.resolve(options.output || sourcePath);
   const baseUris = options.baseUris
     ? JSON.parse(await readFile(options.baseUris, "utf8"))
