@@ -49,6 +49,8 @@ Successfully finished the previous steps? Then you can now generate actual depar
 gtfs2lc /path/to/extracted/gtfs -f json
 ```
 
+For non-Arrow formats set the process time zone to the feed's `agency_timezone`, for example `TZ=Europe/Helsinki gtfs2lc /path/to/extracted/gtfs`. GTFS times count elapsed hours from local noon minus 12 hours on the service date. This can differ from midnight on a clock-change day. Arrow reads the time zone directly from `agency.txt`.
+
 The CLI defaults to JSON (`linkedConnections.json`); the library defaults to Jelly-RDF. Use `--format jelly` for a binary Jelly-RDF stream (`linkedConnections.jelly`). We support other formats such as `jsonld`, `turtle`, `ntriples`, `csv`, and `arrow` through the `--format` option.
 
 The `turtle` and `ntriples` formats are RDF 1.2 Message Logs. Every Connection is serialized as one RDF Message, with its quads kept together behind `@message .` or `MESSAGE` delimiters. The output uses RDF/JS terms and [`rdf-parser-ts`](https://github.com/pietercolpaert/rdf-parser.ts) for serialization and parsing.
